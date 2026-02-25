@@ -1,53 +1,104 @@
-![Logo](./public/FFFFFF-1.png)
-# Slooze take home challenge data-engineering
+# B2B Marketplace Scraper & EDA Pipeline
 
-# 📌 Problem Statement
+A Python-based data engineering pipeline that scrapes product listings from B2B marketplaces (IndiaMART, Alibaba), cleans and processes the data, performs exploratory data analysis, and generates a self-contained HTML report with visualizations.
 
-## Part A – Data Collection: Crawler/Scraper/Data Collection Implementation
+## Project Structure
 
-Your task is to design and implement a **data gathering application** capable of extracting relevant information from [IndiaMART](https://www.indiamart.com), [AliBaba](https://www.alibaba.com/), or similar B2B marketplaces. You are expected to:
+```
+├── main.py                  # Entry point – runs the full pipeline
+├── requirements.txt         # Python dependencies
+├── config/
+│   ├── __init__.py
+│   └── settings.py          # Central configuration (URLs, categories, etc.)
+├── scraper/
+│   ├── __init__.py
+│   ├── base_scraper.py      # Abstract base class for all scrapers
+│   ├── indiamart_scraper.py # IndiaMART scraper implementation
+│   ├── alibaba_scraper.py   # Alibaba scraper implementation
+│   └── utils.py             # HTTP helpers, retry logic, robots.txt, text cleaning
+├── eda/
+│   ├── __init__.py
+│   ├── data_loader.py       # Load raw JSON, clean, validate, enrich
+│   ├── analysis.py          # Statistical analysis functions
+│   ├── visualizations.py    # 13 chart generators (matplotlib/seaborn)
+│   └── report_generator.py  # Builds standalone HTML report
+├── data/
+│   ├── raw/                 # Raw scraped JSON
+│   └── processed/           # Cleaned CSV
+├── reports/
+│   ├── charts/              # Generated PNG charts
+│   └── eda_report.html      # Final HTML report
+└── notebooks/               # Jupyter notebooks (exploratory work)
+```
 
-- Identify and target **a few meaningful product categories** (e.g., industrial machinery, electronics, textiles, etc.).
-- Build a custom web crawler, use a third-party scraping tool, or integrate AI-powered data extraction — **you are free to choose the best approach** for your solution.
-- Ensure that the application respects target site structures and avoids being blocked or rate-limited.
+## Features
 
-### ✅ Evaluation Criteria:
-- **Effectiveness and robustness** of the crawler/data collector
-- **Code quality**, modularity, and maintainability
-- **Clean, structured, and relevant** data output (JSON/CSV/etc.)
+- **Multi-site scraping** – supports IndiaMART and Alibaba with a shared base class
+- **Polite crawling** – respects `robots.txt`, randomised delays, rotating user-agents, automatic retries with exponential back-off
+- **Synthetic fallback** – generates realistic data when live scraping is blocked (JS-rendered pages, rate limits), clearly flagged via `data_source` column
+- **Data cleaning** – type normalisation, missing-value imputation (per-category medians), duplicate removal, outlier detection (3σ)
+- **Enrichment** – derived columns: price bands, rating tiers, MOQ size labels, word counts
+- **13 EDA charts** – category distributions, price violin/box plots, city rankings, rating histograms, scatter plots, word clouds, correlation heatmaps, supplier concentration pie, price band donuts
+- **Self-contained HTML report** – all charts embedded as base64; no external dependencies to view
 
+## Setup
 
----
+```bash
+# Clone the repo
+git clone https://github.com/slooze-careers/data-engineering-challenge.git
+cd data-engineering-challenge
 
-## Part B – Exploratory Data Analysis (EDA)
+# Create a virtual environment
+python -m venv venv
+source venv/bin/activate        # Linux/macOS
+venv\Scripts\activate           # Windows
 
-After collecting the data, perform an **exploratory data analysis** to uncover meaningful insights. This may include:
+# Install dependencies
+pip install -r requirements.txt
+```
 
-- Summary statistics of the dataset (counts, distributions, trends)
-- Identification of common attributes (e.g., top product types, price ranges, frequent keywords)
-- Regional insights (e.g., location-based supplier patterns)
-- Any anomalies, inconsistencies, or quality gaps in the scraped data
-to name a few
+## Usage
 
-### ✅ Evaluation Criteria:
-- 📊 Visualizations and charts (where useful)
-- 🧠 Insights or hypotheses based on your findings
+```bash
+# Run the full pipeline (scrape IndiaMART + EDA + report)
+python main.py
 
----
-## 📤 Submission
-- Upload your code ( crawling, ETL, EDA and similar others) to GitHub or share as zip file
-- Include instructions to run the code locally (e.g., python3, django)
+# Scrape Alibaba instead
+python main.py --site alibaba
 
-> 💡 **Tip:** Creativity in your data gathering approach and depth in your analysis will be rewarded. Think of this as a mini end-to-end data engineering + analysis challenge.
+# Skip scraping, use existing raw JSON
+python main.py --skip-scrape
 
-## Connect with Us:
+# Scrape 5 pages per category
+python main.py --pages 5
+```
 
-Reach out to **[careers@slooze.xyz](mailto:careers@slooze.xyz)** to submit your solutions or if you may have any questions related to the challenege
+### Output
 
-## © Copyright Notice
+| File | Description |
+|------|-------------|
+| `data/raw/raw_products.json` | Raw scraped data |
+| `data/processed/processed_products.csv` | Cleaned & enriched dataset |
+| `reports/charts/*.png` | All 13 EDA charts |
+| `reports/eda_report.html` | Self-contained HTML report – open in any browser |
 
-**© Slooze. All Rights Reserved.**
+## Dependencies
 
-Please do not share or distribute this material outside the intended evaluation process.  
-For queries, contact us !!
+- `beautifulsoup4` – HTML parsing
+- `requests` – HTTP client
+- `pandas` / `numpy` – data manipulation
+- `matplotlib` / `seaborn` – charting
+- `wordcloud` – keyword cloud generation
+- `lxml` – fast HTML parser backend
 
+## How It Works
+
+1. **Scraping** – The scraper hits the marketplace search endpoint for each configured category, paginating through results. If a live request fails or returns no parseable products, it transparently falls back to a synthetic dataset so the pipeline always has data to work with.
+
+2. **Data Loading & Cleaning** – Raw JSON is loaded, types are normalised, missing values are imputed using category-level medians, duplicates are dropped, and price outliers beyond 3 standard deviations are removed.
+
+3. **Analysis** – Nine analysis functions compute dataset overview, category aggregations, price distributions, top locations, rating breakdowns, MOQ stats, keyword frequencies, correlations, and anomaly detection.
+
+4. **Visualization** – Thirteen charts are generated covering every angle of the dataset.
+
+5. **Report** – A single HTML file is assembled with all charts embedded as base64 images, styled tables, KPI cards, and insight commentary.
